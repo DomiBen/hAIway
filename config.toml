@@ -1,0 +1,26 @@
+[server]
+port = 8080
+
+# ─── Instances ────────────────────────────────────────────────────────────────
+# agent_port: port the tobahn-agent sidecar is listening on.
+# Leave it out to disable metrics collection for that instance.
+
+[[instances]]
+name = "macbook"
+url = "http://localhost:1234"
+api_key = "lm-studio"
+agent_port = 9100
+
+[[instances]]
+name = "mac-studio-1"
+url = "http://100.101.92.127:1234"
+api_key = "lm-studio"
+agent_port = 9100
+
+# ─── Monitoring ───────────────────────────────────────────────────────────────
+[monitoring]
+poll_interval_secs = 10   # how often to poll each instance's agent
+
+# ─── Routing ──────────────────────────────────────────────────────────────────
+[routing]
+default_strategy = "round_robin"
