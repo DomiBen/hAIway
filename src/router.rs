@@ -2,6 +2,7 @@ use crate::{
     config::RoutingStrategy,
     state::{AppState, Instance},
 };
+use log::warn;
 use std::sync::{atomic::Ordering, Arc};
 
 /// Select the best instance for a given request body.
@@ -19,7 +20,7 @@ pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance
     let candidates = get_candidates(state, &requested_model).await;
 
     if candidates.is_empty() {
-        eprintln!(
+        warn!(
             "[router] No instance has model {:?}, falling back to all instances",
             requested_model
         );

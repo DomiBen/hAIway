@@ -5,6 +5,7 @@ use axum::{
     http::{Request, StatusCode},
     response::Response,
 };
+use log::info;
 use std::sync::{atomic::Ordering, Arc};
 
 /// Catch-all handler: routes to the best instance via the configured strategy,
@@ -28,7 +29,7 @@ pub async fn proxy_handler(
     };
 
     let target_url = format!("{}{}", instance.url, path);
-    eprintln!(
+    info!(
         "[router] {} {} → {} (active: {})",
         method,
         path,

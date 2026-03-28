@@ -1,4 +1,5 @@
 mod config;
+mod logging;
 mod models;
 mod monitor;
 mod proxy;
@@ -8,12 +9,15 @@ mod tui;
 mod types;
 
 use axum::{routing::{any, get}, Router};
+use log::{info, warn};
 use reqwest::Client;
 use state::{AppState, Instance};
 use std::{fs, sync::{atomic::AtomicUsize, Arc}};
 
 #[tokio::main]
 async fn main() {
+    logging::init().expect("Could not initialize file logging");
+
     let config_str = fs::read_to_string("config.toml")
         .expect("Could not read config.toml");
     let config: config::Config = toml::from_str(&config_str)
@@ -28,7 +32,7 @@ async fn main() {
         .collect();
 
     // Query all instances concurrently for their available models
-    eprintln!("Discovering models from {} instance(s)...", instances.len());
+    info!("Discovering models from {} instance(s)...", instances.len());
     let tasks: Vec<_> = instances
         .iter()
         .map(|inst| {
@@ -38,9 +42,13 @@ async fn main() {
                 let fetched = models::fetch_models_from(&client, &inst).await;
                 let ids: Vec<&str> = fetched.iter().map(|m| m.id.as_str()).collect();
                 if ids.is_empty() {
-                    eprintln!("  {} ({}) → no models found (instance may be offline)", inst.name, inst.url);
+                    warn!(
+                        "{} ({}) -> no models found (instance may be offline)",
+                        inst.name,
+                        inst.url
+                    );
                 } else {
-                    eprintln!("  {} ({}) → [{}]", inst.name, inst.url, ids.join(", "));
+                    info!("{} ({}) -> [{}]", inst.name, inst.url, ids.join(", "));
                 }
                 *inst.models.write().await = fetched;
             })

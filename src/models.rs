@@ -3,6 +3,7 @@ use crate::{
     types::ModelObject,
 };
 use axum::{extract::State, response::IntoResponse, Json};
+use log::warn;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, sync::Arc};
@@ -32,12 +33,12 @@ pub async fn fetch_models_from(client: &Client, instance: &Instance) -> Vec<Mode
         Ok(resp) => match resp.json::<UpstreamModelsResponse>().await {
             Ok(body) => body.data,
             Err(e) => {
-                eprintln!("[{}] Failed to parse models response: {}", instance.url, e);
+                warn!("[{}] Failed to parse models response: {}", instance.url, e);
                 vec![]
             }
         },
         Err(e) => {
-            eprintln!("[{}] Unreachable: {}", instance.url, e);
+            warn!("[{}] Unreachable: {}", instance.url, e);
             vec![]
         }
     }
