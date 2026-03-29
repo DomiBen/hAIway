@@ -1,4 +1,6 @@
-# AI Tobahn – LLM Load Balancer
+# hAIway – LLM Load Balancer
+
+![hAIway logo](img/hAIway.png)
 
 A lightweight load balancing gateway for distributing OpenAI-compatible API requests across multiple local LLM instances (Mac Studios running LM Studio or Ollama).
 
@@ -13,26 +15,40 @@ A lightweight load balancing gateway for distributing OpenAI-compatible API requ
 
 ```
                            ┌─────────────────┐
-                           │  tobahn-agent   │  (metrics sidecar)
+                           │  hAIway-agent   │  (metrics sidecar)
                            └────────┬────────┘
                                     │
-Client ──► ai-tobahn (gateway) ─────┼────► LM Studio / Ollama
+Client ──► hAIway (gateway) ────────┼────► LM Studio / Ollama
                                     │
                            ┌────────┴────────┐
-                           │  tobahn-agent   │
+                           │  hAIway-agent   │
                            └─────────────────┘
 ```
 
 Two binaries:
-- **`ai-tobahn`** – The gateway/load balancer (proxies OpenAI-compatible requests)
-- **`tobahn-agent`** – A tiny sidecar that exposes `/metrics` (CPU%, RAM, GPU, load averages)
+- **`haiway`** – The gateway/load balancer (proxies OpenAI-compatible requests)
+- **`haiway-agent`** – A tiny sidecar that exposes `/metrics` (CPU%, RAM, GPU, load averages)
 
 ## Quick Start
 
 1. Configure your LLM endpoints in `config.toml`
-2. Start `tobahn-agent` on each Mac (optional, for metrics)
+2. Start `haiway-agent` on each Mac (optional, for metrics)
 3. Run `cargo run` to start the gateway
 4. Send OpenAI-compatible requests to `http://localhost:8080`
+
+## Running Locally
+From the project root, use two terminals:
+
+Start hAIway gateway:
+`cargo run`
+
+Start the metrics/usage agent:
+`cargo run --bin haiway-agent`
+
+Optional agent args:
+
+Custom port: `cargo run --bin haiway-agent 9101`
+Custom port + refresh interval (seconds): `cargo run --bin haiway-agent 9101 5`
 
 ### Example Configuration
 

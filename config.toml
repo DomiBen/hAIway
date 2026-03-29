@@ -2,7 +2,7 @@
 port = 8080
 
 # ─── Instances ────────────────────────────────────────────────────────────────
-# agent_port: port the tobahn-agent sidecar is listening on.
+# agent_port: port the haiway-agent sidecar is listening on.
 # Leave it out to disable metrics collection for that instance.
 
 [[instances]]

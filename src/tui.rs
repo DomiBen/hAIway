@@ -172,7 +172,7 @@ fn draw_overview(f: &mut Frame, state: &AppState, show_models: bool, max_active:
         .sum();
     f.render_widget(
         Paragraph::new(format!(
-            " AI Tobahn  │  {} instance(s)  │  {} active",
+            " hAIway  │  {} instance(s)  │  {} active",
             n, total_active
         ))
         .style(

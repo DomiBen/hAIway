@@ -1,14 +1,14 @@
-/// tobahn-agent — tiny metrics sidecar to run on each Mac.
+/// haiway-agent — tiny metrics sidecar to run on each Mac.
 ///
 /// Exposes GET /metrics as JSON with system metrics including CPU, RAM, GPU, and load average.
 ///
-/// Usage:  tobahn-agent [port] [refresh_interval_secs]
+/// Usage:  haiway-agent [port] [refresh_interval_secs]
 ///         (default port: 9100, default refresh interval: 10 seconds)
 ///
 /// Examples:
-///   tobahn-agent              # port 9100, refresh every 10s
-///   tobahn-agent 9101         # port 9101, refresh every 10s
-///   tobahn-agent 9101 5       # port 9101, refresh every 5s
+///   haiway-agent              # port 9100, refresh every 10s
+///   haiway-agent 9101         # port 9101, refresh every 10s
+///   haiway-agent 9101 5       # port 9101, refresh every 5s
 use axum::{extract::State, response::Json, routing::get, Router};
 use regex::Regex;
 use serde::Serialize;
@@ -206,7 +206,7 @@ async fn main() {
 
     let addr = format!("0.0.0.0:{}", port);
     println!(
-        "tobahn-agent listening on http://{} (refresh interval: {}s)",
+        "haiway-agent listening on http://{} (refresh interval: {}s)",
         addr, refresh_interval_secs
     );
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();

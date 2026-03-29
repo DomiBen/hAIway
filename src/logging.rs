@@ -5,11 +5,11 @@ use std::{
 };
 
 const LOG_DIR: &str = "logs";
-const LOG_FILE: &str = "logs/ai-tobahn.log";
+const LOG_FILE: &str = "logs/haiway.log";
 
 /// Initialize process-wide file logging.
 ///
-/// All gateway logs are written to `logs/ai-tobahn.log` so the TUI output
+/// All gateway logs are written to `logs/haiway.log` so the TUI output
 /// stays clean while the app is running in the terminal.
 pub fn init() -> io::Result<()> {
     fs::create_dir_all(LOG_DIR)?;

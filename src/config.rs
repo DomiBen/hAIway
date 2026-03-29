@@ -22,7 +22,7 @@ pub struct InstanceConfig {
     pub name: String,
     pub url: String,
     pub api_key: Option<String>,
-    /// Port the tobahn-agent is listening on for this instance.
+    /// Port the haiway-agent is listening on for this instance.
     /// If absent, no metrics are collected for this instance.
     pub agent_port: Option<u16>,
 }

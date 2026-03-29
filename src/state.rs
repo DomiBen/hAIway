@@ -26,7 +26,7 @@ pub struct Instance {
     pub name: String,
     pub url: String,
     pub api_key: Option<String>,
-    /// Full URL of the tobahn-agent metrics endpoint, if configured.
+    /// Full URL of the haiway-agent metrics endpoint, if configured.
     pub agent_url: Option<String>,
     /// Populated at startup by querying /v1/models; refreshable later.
     pub models: RwLock<Vec<ModelObject>>,

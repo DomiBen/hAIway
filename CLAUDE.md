@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 cargo build               # build both binaries
-cargo run                 # run the gateway (default-run = "ai-tobahn")
-cargo run --bin tobahn-agent [port]   # run the metrics sidecar (default port: 9100)
+cargo run                 # run the gateway (default-run = "haiway")
+cargo run --bin haiway-agent [port]   # run the metrics sidecar (default port: 9100)
 cargo check               # fast type-check without producing binaries
 cargo clippy              # lint
 ```
@@ -16,8 +16,8 @@ cargo clippy              # lint
 
 Two binaries in one Cargo workspace:
 
-- **`ai-tobahn`** (`src/main.rs`) — the gateway/load balancer
-- **`tobahn-agent`** (`src/bin/agent.rs`) — a tiny sidecar that runs on each Mac and exposes `GET /metrics` (CPU%, free RAM, total RAM), refreshed every 2 s
+- **`haiway`** (`src/main.rs`) — the gateway/load balancer
+- **`haiway-agent`** (`src/bin/agent.rs`) — a tiny sidecar that runs on each Mac and exposes `GET /metrics` (CPU%, free RAM, total RAM), refreshed every 2 s
 
 ### Gateway request lifecycle
 
@@ -39,7 +39,7 @@ HTTP request
 
 ### Background monitoring
 
-`monitor::spawn` (src/monitor.rs) polls each instance's `tobahn-agent` every `poll_interval_secs` and stores the result in `inst.metrics: Mutex<Option<InstanceMetrics>>`. Instances without `agent_port` in config are silently skipped. Metrics are not yet used in routing — they exist for future TUI display.
+`monitor::spawn` (src/monitor.rs) polls each instance's `haiway-agent` every `poll_interval_secs` and stores the result in `inst.metrics: Mutex<Option<InstanceMetrics>>`. Instances without `agent_port` in config are silently skipped. Metrics are not yet used in routing — they exist for future TUI display.
 
 ### Configuration (`config.toml`)
 

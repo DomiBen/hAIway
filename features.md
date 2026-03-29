@@ -3,13 +3,13 @@
 ## Architecture Overview
 ```
                            ┌─────────────────┐
-                           │  tobahn-agent   │  (metrics sidecar)
+                           │  hAIway-agent   │  (metrics sidecar)
                            └────────┬────────┘
                                     │
-Client ──► ai-tobahn (gateway) ─────┼────► LM Studio / Ollama
+Client ──► hAIway (gateway) ────────┼────► LM Studio / Ollama
                                     │
                            ┌────────┴────────┐
-                           │  tobahn-agent   │
+                           │  hAIway-agent   │
                            └─────────────────┘
 ```
 
@@ -28,7 +28,7 @@ Client ──► ai-tobahn (gateway) ─────┼────► LM Studio
 - Fallback to all instances when no instance has the model (for on-demand loading)
 
 ### 3. Resource Monitoring
-- **tobahn-agent sidecar** collects and exposes:
+- **hAIway-agent sidecar** collects and exposes:
   - CPU utilization percentage
   - RAM (free and total)
   - GPU utilization and model name
