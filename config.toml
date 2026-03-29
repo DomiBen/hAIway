@@ -23,4 +23,8 @@ poll_interval_secs = 10   # how often to poll each instance's agent
 
 # ─── Routing ──────────────────────────────────────────────────────────────────
 [routing]
-default_strategy = "round_robin"
+default_strategy = "dynamo_llm"
+
+[routing.dynamo]
+short_threshold = 500    # < 500 combined tokens → Short
+long_threshold = 4000    # > 4000 combined tokens → Long

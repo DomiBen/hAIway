@@ -30,6 +30,36 @@ pub struct RoutingConfig {
     /// Global strategy chosen by the operator.
     #[serde(default)]
     pub default_strategy: RoutingStrategy,
+    /// Configuration for the DynamoLLM strategy. Only used when `default_strategy = "dynamo_llm"`.
+    #[serde(default)]
+    pub dynamo: DynamoConfig,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct DynamoConfig {
+    /// Requests with fewer combined tokens than this are classified as Short.
+    #[serde(default = "default_short_threshold")]
+    pub short_threshold: usize,
+    /// Requests with more combined tokens than this are classified as Long.
+    #[serde(default = "default_long_threshold")]
+    pub long_threshold: usize,
+}
+
+fn default_short_threshold() -> usize {
+    500
+}
+
+fn default_long_threshold() -> usize {
+    4000
+}
+
+impl Default for DynamoConfig {
+    fn default() -> Self {
+        Self {
+            short_threshold: default_short_threshold(),
+            long_threshold: default_long_threshold(),
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, PartialEq, Default)]
@@ -40,6 +70,8 @@ pub enum RoutingStrategy {
     LeastConn,
     /// Rotate through instances in a round-robin fashion.
     RoundRobin,
+    /// DynamoLLM-inspired: classify requests by size, score instances by live metrics.
+    DynamoLlm,
 }
 
 #[derive(Deserialize, Clone)]

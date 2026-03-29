@@ -1,16 +1,34 @@
 use crate::{
-    config::RoutingStrategy,
+    config::{DynamoConfig, RoutingStrategy},
     state::{AppState, Instance},
 };
-use log::warn;
+use log::{info, warn};
 use std::sync::{atomic::Ordering, Arc};
+
+/// DynamoLLM request size classification.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RequestClass {
+    Short,
+    Medium,
+    Long,
+}
+
+impl std::fmt::Display for RequestClass {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Short => write!(f, "short"),
+            Self::Medium => write!(f, "medium"),
+            Self::Long => write!(f, "long"),
+        }
+    }
+}
 
 /// Select the best instance for a given request body.
 ///
 /// Resolution order:
 /// 1. Parse `model` from the JSON body.
 /// 2. Filter instances by model availability.
-/// 3. Apply the configured global strategy (least_conn / round_robin).
+/// 3. Apply the configured global strategy.
 /// 4. If no candidates survive, fall back to all instances with the same global strategy.
 pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance>> {
     let requested_model = extract_model(body);
@@ -19,16 +37,25 @@ pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance
 
     let candidates = get_candidates(state, &requested_model).await;
 
-    if candidates.is_empty() {
+    let effective_candidates = if candidates.is_empty() {
         warn!(
             "[router] No instance has model {:?}, falling back to all instances",
             requested_model
         );
-        let all: Vec<Arc<Instance>> = state.instances.iter().map(Arc::clone).collect();
-        return apply_strategy(&all, &strategy, &state.rr_counter);
-    }
+        state.instances.iter().map(Arc::clone).collect()
+    } else {
+        candidates
+    };
 
-    apply_strategy(&candidates, &strategy, &state.rr_counter)
+    match strategy {
+        RoutingStrategy::DynamoLlm => {
+            let request_class = classify_request(body, &state.routing.dynamo);
+            info!("[dynamo] request classified as {request_class}");
+            dynamo_pick(&effective_candidates, request_class)
+                .or_else(|| least_conn(&effective_candidates))
+        }
+        _ => apply_strategy(&effective_candidates, &strategy, &state.rr_counter),
+    }
 }
 
 /// Return the global routing strategy from config.
@@ -63,6 +90,7 @@ fn apply_strategy(
     match strategy {
         RoutingStrategy::LeastConn => least_conn(candidates),
         RoutingStrategy::RoundRobin => round_robin(candidates, rr_counter),
+        RoutingStrategy::DynamoLlm => least_conn(candidates), // handled in pick_instance; fallback here
     }
 }
 
@@ -88,4 +116,130 @@ fn extract_model(body: &[u8]) -> Option<String> {
     serde_json::from_slice::<serde_json::Value>(body)
         .ok()
         .and_then(|v| v.get("model")?.as_str().map(String::from))
+}
+
+// ── DynamoLLM helpers ───────────────────────────────────────────────────────
+
+/// Classify a request as Short/Medium/Long based on estimated token count.
+fn classify_request(body: &[u8], config: &DynamoConfig) -> RequestClass {
+    let tokens = estimate_tokens(body);
+    if tokens < config.short_threshold {
+        RequestClass::Short
+    } else if tokens > config.long_threshold {
+        RequestClass::Long
+    } else {
+        RequestClass::Medium
+    }
+}
+
+/// Estimate combined input + output tokens from the request body.
+///
+/// Input: sum of `messages[].content` character lengths / 4.
+/// Output: `max_tokens` field if present, otherwise 256 as a conservative default.
+fn estimate_tokens(body: &[u8]) -> usize {
+    let val = match serde_json::from_slice::<serde_json::Value>(body) {
+        Ok(v) => v,
+        Err(_) => return 0,
+    };
+
+    let input_chars: usize = val
+        .get("messages")
+        .and_then(|m| m.as_array())
+        .map(|msgs| {
+            msgs.iter()
+                .filter_map(|msg| msg.get("content").and_then(|c| c.as_str()))
+                .map(|s| s.len())
+                .sum()
+        })
+        .unwrap_or(0);
+
+    let input_tokens = input_chars / 4;
+
+    let output_tokens = val
+        .get("max_tokens")
+        .and_then(|v| v.as_u64())
+        .map(|v| v as usize)
+        .unwrap_or(256);
+
+    input_tokens + output_tokens
+}
+
+/// Pick the best instance using DynamoLLM fitness scoring.
+///
+/// Each instance receives a fitness score based on live metrics, with weights
+/// that shift depending on the request class:
+/// - Short  → prefer least-loaded (capacity irrelevant)
+/// - Long   → prefer highest-RAM (tolerate higher load)
+/// - Medium → balanced
+fn dynamo_pick(candidates: &[Arc<Instance>], class: RequestClass) -> Option<Arc<Instance>> {
+    if candidates.is_empty() {
+        return None;
+    }
+
+    // Collect raw values for normalization.
+    let mut ram_totals: Vec<f64> = Vec::with_capacity(candidates.len());
+    let mut free_ratios: Vec<f64> = Vec::with_capacity(candidates.len());
+    let mut active_reqs: Vec<f64> = Vec::with_capacity(candidates.len());
+    let mut cpu_pcts: Vec<f64> = Vec::with_capacity(candidates.len());
+    let mut has_metrics = false;
+
+    for inst in candidates {
+        let m = inst.metrics.lock().unwrap();
+        if let Some(ref metrics) = *m {
+            has_metrics = true;
+            ram_totals.push(metrics.ram_total_mb as f64);
+            free_ratios.push(if metrics.ram_total_mb > 0 {
+                metrics.ram_free_mb as f64 / metrics.ram_total_mb as f64
+            } else {
+                0.0
+            });
+            cpu_pcts.push(metrics.cpu_pct as f64 / 100.0);
+        } else {
+            ram_totals.push(0.0);
+            free_ratios.push(0.0);
+            cpu_pcts.push(0.0);
+        }
+        active_reqs.push(inst.active_requests.load(Ordering::Relaxed) as f64);
+    }
+
+    // If no instance has metrics, fall back to least_conn.
+    if !has_metrics {
+        return least_conn(candidates);
+    }
+
+    // Normalize ram_total and active_requests to 0.0–1.0 range.
+    let ram_max = ram_totals.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let ram_min = ram_totals.iter().cloned().fold(f64::INFINITY, f64::min);
+    let ram_range = (ram_max - ram_min).max(1.0);
+
+    let req_max = active_reqs.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let req_min = active_reqs.iter().cloned().fold(f64::INFINITY, f64::min);
+    let req_range = (req_max - req_min).max(1.0);
+
+    // Weights per request class:         capacity  availability  load    cpu
+    let (w_cap, w_avail, w_load, w_cpu) = match class {
+        RequestClass::Short  => (0.0, 0.3, 1.0, 0.3),
+        RequestClass::Medium => (0.3, 0.4, 0.5, 0.3),
+        RequestClass::Long   => (1.0, 0.3, 0.2, 0.3),
+    };
+
+    let mut best_idx = 0;
+    let mut best_score = f64::NEG_INFINITY;
+
+    for i in 0..candidates.len() {
+        let norm_cap = (ram_totals[i] - ram_min) / ram_range;
+        let norm_req = (active_reqs[i] - req_min) / req_range;
+
+        let score = w_cap * norm_cap
+            + w_avail * free_ratios[i]
+            - w_load * norm_req
+            - w_cpu * cpu_pcts[i];
+
+        if score > best_score {
+            best_score = score;
+            best_idx = i;
+        }
+    }
+
+    Some(Arc::clone(&candidates[best_idx]))
 }
