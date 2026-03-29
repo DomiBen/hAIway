@@ -1,28 +1,67 @@
 # AI Tobahn – LLM Load Balancer
 
-A lightweight load balancing gateway for distributing OpenAI-compatible API requests across multiple local LLM instances (Mac Studios).
+A lightweight load balancing gateway for distributing OpenAI-compatible API requests across multiple local LLM instances (Mac Studios running LM Studio or Ollama).
 
 ## Key Features
 
-- **Intelligent Routing** – Direct requests to the least busy, suitable instance
-- **Model Discovery** – Automatically map available models across your cluster
-- **Resource Monitoring** – Track CPU, memory, and VRAM availability
-- **Terminal Dashboard** – Real-time overview of endpoints, queues, and usage
-- **Cloud Fallback** – Optional cloud LLM integration for overflow scenarios
+- **Multiple Routing Strategies** – Least connections, round-robin, load-balanced, and DynamoLLM (request-size-aware) routing
+- **Model-Aware Routing** – Automatically routes requests to instances that have the requested model loaded
+- **Resource Monitoring** – Collects CPU, RAM, GPU, and load averages via a lightweight sidecar agent
+- **Usage Logging** – CSV-based metrics logging with daily rotation for request tracking and analysis
 
 ## Architecture
 
 ```
-Client → Load Balancer → [Mac Studio 1, 2, 3, ...]
+                           ┌─────────────────┐
+                           │  tobahn-agent   │  (metrics sidecar)
+                           └────────┬────────┘
+                                    │
+Client ──► ai-tobahn (gateway) ─────┼────► LM Studio / Ollama
+                                    │
+                           ┌────────┴────────┐
+                           │  tobahn-agent   │
+                           └─────────────────┘
 ```
+
+Two binaries:
+- **`ai-tobahn`** – The gateway/load balancer (proxies OpenAI-compatible requests)
+- **`tobahn-agent`** – A tiny sidecar that exposes `/metrics` (CPU%, RAM, GPU, load averages)
 
 ## Quick Start
 
-1. Configure your LLM endpoints in JSON
-2. The gateway discovers available models
-3. Send OpenAI-compatible requests to the load balancer
-4. Requests are routed to the optimal instance
+1. Configure your LLM endpoints in `config.toml`
+2. Start `tobahn-agent` on each Mac (optional, for metrics)
+3. Run `cargo run` to start the gateway
+4. Send OpenAI-compatible requests to `http://localhost:8080`
+
+### Example Configuration
+
+```toml
+[server]
+port = 8080
+
+[[instances]]
+name = "mac-studio-1"
+url = "http://192.168.1.10:1234"
+api_key = "lm-studio"
+agent_port = 9100  # optional: enables metrics collection
+
+[routing]
+default_strategy = "load_balanced"  # or: least_conn, round_robin, dynamo_llm
+
+[monitoring]
+poll_interval_secs = 10
+```
+
+## Routing Strategies
+
+| Strategy | Description |
+|----------|-------------|
+| `least_conn` | Routes to instance with fewest active requests |
+| `round_robin` | Rotates through instances in sequence |
+| `load_balanced` | Routes to instance with lowest system load average |
+| `dynamo_llm` | Classifies requests by size and scores instances by metrics |
 
 ---
 
-See [features.md](features.md) for detailed roadmap and upcoming enhancements.
+See [features.md](features.md) for detailed roadmap and planned enhancements.

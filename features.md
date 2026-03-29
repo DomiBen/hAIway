@@ -2,70 +2,92 @@
 
 ## Architecture Overview
 ```
-Client → Load Balancer / Gateway → [Mac Studio 1, Mac Studio 2, Mac Studio 3, ...]
+                           ┌─────────────────┐
+                           │  tobahn-agent   │  (metrics sidecar)
+                           └────────┬────────┘
+                                    │
+Client ──► ai-tobahn (gateway) ─────┼────► LM Studio / Ollama
+                                    │
+                           ┌────────┴────────┐
+                           │  tobahn-agent   │
+                           └─────────────────┘
 ```
 
-## Core Features (MVP)
+---
+
+## Implemented Features
 
 ### 1. Endpoint Management
-- Store LLM endpoints in JSON configuration
-- Manage API keys securely (initially OpenAI, expandable interface for future providers)
-- Support multiple endpoint discovery and registration
+- Store LLM endpoints in TOML configuration (`config.toml`)
+- Support for API keys per instance
+- Multiple instance registration with named identifiers
 
 ### 2. Model Discovery & Inventory
-- Fetch available models from each instance
-- Maintain mapping of which models are available on which instances
-- Track model versions and capabilities
+- Fetch available models from each instance at startup (via `/v1/models`)
+- Model-aware routing: requests are directed to instances that have the requested model loaded
+- Fallback to all instances when no instance has the model (for on-demand loading)
 
 ### 3. Resource Monitoring
-- Check available resources (CPU, memory, VRAM) for Just-In-Time (JIT) model loading
-- Monitor instance health and availability
-- Detect capacity for dynamic model loading requests
+- **tobahn-agent sidecar** collects and exposes:
+  - CPU utilization percentage
+  - RAM (free and total)
+  - GPU utilization and model name
+  - Load averages (1m, 5m, 15m)
+- Configurable polling interval via `poll_interval_secs`
+- Instances without `agent_port` are silently skipped
 
-### 4. Request Reception & Routing
-- Receive OpenAI-compatible API requests (expand interface for future providers)
-- Implement lightweight routing algorithm to direct requests to the least busy, suitable instance
-- Support model-specific and load-based routing strategies
+### 4. Request Routing
+- OpenAI-compatible API proxy (all `/v1/*` endpoints)
+- Active request tracking per instance (`active_requests` counter)
+- Four routing strategies available:
 
-### 5. Terminal UI Dashboard
+| Strategy | Description |
+|----------|-------------|
+| `least_conn` | Routes to instance with fewest active requests |
+| `round_robin` | Cycles through instances in sequence |
+| `load_balanced` | Routes to instance with lowest system load average (configurable window: 1m, 5m, 15m) |
+| `dynamo_llm` | Classifies requests by estimated token count (short/medium/long) and scores instances using RAM, CPU, load, and active requests |
+
+### 5. Usage Logging
+- CSV-based metrics logging with daily file rotation (`metrics-YYYY-MM-DD.csv`)
+- Configurable via `[usage_logging]` section
+- Event types: `request_start`, `request_complete`, `periodic_snapshot`
+- Logs: instance name, request ID, path, routing strategy, active/total requests, and all metrics
+
+---
+
+## Planned Features
+
+### Terminal UI Dashboard
 - Display all available endpoints and their status
 - Show backlog of pending requests per instance
 - Visualize usage patterns over time
-- Polished, informative interface design
+- Real-time metrics display (CPU, RAM, GPU, load averages)
 
----
-
-## Routing Strategies
-
-### Phase 1: Least Connections (Current Priority)
-- **Why:** LLM requests have highly variable duration, making traditional round-robin ineffective
-- Route incoming requests to the instance with the fewest pending requests
-- Ensures balanced utilization across the cluster
-
-### Phase 2: Intelligent Routing Enhancements (Future)
-- **Model-Specific Routing:** Direct requests to instances hosting the required model
-- **Load-Based Optimization:** Consider CPU, memory, and VRAM utilization alongside connection count
+### Advanced Routing Enhancements
 - **Performance History:** Track response times and optimize based on historical data
 - **Priority Scheduling:** Support request prioritization or queue management
-
----
-
-## Future Enhancements
+- **Weighted Routing:** Assign weights to instances based on capacity
 
 ### Cloud LLM Integration
-- Option to route requests to cloud-based LLM services (e.g., OpenAI Cloud) when needed
-- Use cloud services as fallback for extreme cases:
+- Route requests to cloud-based LLM services (e.g., OpenAI API) as fallback
+- Trigger conditions:
   - All local instances at capacity
   - Model not available on any local instance
-  - Emergency/high-priority requests requiring immediate response
-- Implement cost controls and usage limits for cloud services
+  - Emergency/high-priority requests
+- Cost controls and usage limits for cloud services
 
 ### Multi-Provider Support
-- Extend beyond OpenAI to support other LLM providers
-- Unified API interface for heterogeneous LLM backends
+- Extend beyond OpenAI-compatible APIs to other LLM providers
+- Unified API interface for heterogeneous backends
 - Provider-agnostic request handling and response normalization
 
 ### Advanced Monitoring & Analytics
 - Detailed performance metrics per instance, model, and endpoint
 - Cost tracking and optimization recommendations
 - Usage patterns and trend analysis
+- Alerting for instance health issues
+
+### JIT Model Loading
+- Detect available resources before loading models on-demand
+- Coordinate model loading across instances to optimize cluster utilization
