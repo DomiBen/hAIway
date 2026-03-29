@@ -43,6 +43,14 @@ pub struct DynamoConfig {
     /// Requests with more combined tokens than this are classified as Long.
     #[serde(default = "default_long_threshold")]
     pub long_threshold: usize,
+    /// Whether to factor RAM capacity/availability into the fitness score.
+    /// When false, routing is based only on active_requests and CPU load.
+    #[serde(default = "default_use_ram")]
+    pub use_ram: bool,
+}
+
+fn default_use_ram() -> bool {
+    true
 }
 
 fn default_short_threshold() -> usize {
@@ -58,6 +66,7 @@ impl Default for DynamoConfig {
         Self {
             short_threshold: default_short_threshold(),
             long_threshold: default_long_threshold(),
+            use_ram: default_use_ram(),
         }
     }
 }

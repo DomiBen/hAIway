@@ -49,9 +49,10 @@ pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance
 
     match strategy {
         RoutingStrategy::DynamoLlm => {
-            let request_class = classify_request(body, &state.routing.dynamo);
+            let dynamo_cfg = &state.routing.dynamo;
+            let request_class = classify_request(body, dynamo_cfg);
             info!("[dynamo] request classified as {request_class}");
-            dynamo_pick(&effective_candidates, request_class)
+            dynamo_pick(&effective_candidates, request_class, dynamo_cfg)
                 .or_else(|| least_conn(&effective_candidates))
         }
         _ => apply_strategy(&effective_candidates, &strategy, &state.rr_counter),
@@ -171,7 +172,7 @@ fn estimate_tokens(body: &[u8]) -> usize {
 /// - Short  → prefer least-loaded (capacity irrelevant)
 /// - Long   → prefer highest-RAM (tolerate higher load)
 /// - Medium → balanced
-fn dynamo_pick(candidates: &[Arc<Instance>], class: RequestClass) -> Option<Arc<Instance>> {
+fn dynamo_pick(candidates: &[Arc<Instance>], class: RequestClass, config: &DynamoConfig) -> Option<Arc<Instance>> {
     if candidates.is_empty() {
         return None;
     }
@@ -221,6 +222,13 @@ fn dynamo_pick(candidates: &[Arc<Instance>], class: RequestClass) -> Option<Arc<
         RequestClass::Short  => (0.0, 0.3, 1.0, 0.3),
         RequestClass::Medium => (0.3, 0.4, 0.5, 0.3),
         RequestClass::Long   => (1.0, 0.3, 0.2, 0.3),
+    };
+
+    // Zero out RAM-based weights when use_ram is disabled.
+    let (w_cap, w_avail) = if config.use_ram {
+        (w_cap, w_avail)
+    } else {
+        (0.0, 0.0)
     };
 
     let mut best_idx = 0;

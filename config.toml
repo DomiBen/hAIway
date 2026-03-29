@@ -28,3 +28,4 @@ default_strategy = "dynamo_llm"
 [routing.dynamo]
 short_threshold = 500    # < 500 combined tokens → Short
 long_threshold = 4000    # > 4000 combined tokens → Long
+use_ram = true           # factor RAM capacity into routing (set false to use only load + CPU)
