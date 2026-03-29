@@ -12,3 +12,26 @@
 2026-03-29T17:37:19.346851Z [WARN] [router] No instance has model Some("medgemma-4b-it-MLX-4bit"), falling back to all instances
 2026-03-29T17:37:19.347203Z [INFO] [dynamo] request classified as short
 2026-03-29T17:37:19.347345Z [INFO] [router] POST /v1/responses → macbook (active: 0)
+2026-03-29T18:16:27.592583Z [INFO] Discovering models from 2 instance(s)...
+2026-03-29T18:16:27.604369Z [INFO] macbook (http://localhost:1234) -> [medgemma-4b-it-mlx, zai-org/glm-4.6v-flash, text-embedding-nomic-embed-text-v1.5]
+2026-03-29T18:16:27.656903Z [INFO] mac-studio-1 (http://100.101.92.127:1234) -> [kimi-dev-72b-mlx, qwen/qwen3-vl-30b, qwen/qwen3-coder-next, openai/gpt-oss-20b, minimax/minimax-m2.5, mistralai_devstral-2-123b-instruct-2512, medgemma-4b-it-mlx, medgemma-27b-it, nvidia/nemotron-3-nano, qwen/qwen3-coder-480b, mistralai/devstral-small-2-2512, qwen/qwen3-coder-30b, ministral-3-14b-reasoning-2512, codestral-22b-v0.1, qwen/qwen3-next-80b, aya-23-35b, mistralai/magistral-small-2509, text-embedding-nomic-embed-text-v1.5, llama-3.3-70b-instruct, google/gemma-3-27b, qwen/qwen3-235b-a22b-2507, qwen/qwen3-32b, google/gemma-3-12b, google/gemma-3n-e4b, mistralai/mistral-small-3.2, deepseek/deepseek-r1-0528-qwen3-8b, mistralai/mistral-7b-instruct-v0.3, openai/gpt-oss-120b]
+2026-03-29T18:22:23.736232Z [INFO] Discovering models from 2 instance(s)...
+2026-03-29T18:22:23.740919Z [INFO] macbook (http://localhost:1234) -> [medgemma-4b-it-mlx, zai-org/glm-4.6v-flash, text-embedding-nomic-embed-text-v1.5]
+2026-03-29T18:22:23.789942Z [INFO] mac-studio-1 (http://100.101.92.127:1234) -> [kimi-dev-72b-mlx, qwen/qwen3-vl-30b, qwen/qwen3-coder-next, openai/gpt-oss-20b, minimax/minimax-m2.5, mistralai_devstral-2-123b-instruct-2512, medgemma-4b-it-mlx, medgemma-27b-it, nvidia/nemotron-3-nano, qwen/qwen3-coder-480b, mistralai/devstral-small-2-2512, qwen/qwen3-coder-30b, ministral-3-14b-reasoning-2512, codestral-22b-v0.1, qwen/qwen3-next-80b, aya-23-35b, mistralai/magistral-small-2509, text-embedding-nomic-embed-text-v1.5, llama-3.3-70b-instruct, google/gemma-3-27b, qwen/qwen3-235b-a22b-2507, qwen/qwen3-32b, google/gemma-3-12b, google/gemma-3n-e4b, mistralai/mistral-small-3.2, deepseek/deepseek-r1-0528-qwen3-8b, mistralai/mistral-7b-instruct-v0.3, openai/gpt-oss-120b]
+2026-03-29T18:23:05.011031Z [INFO] Discovering models from 2 instance(s)...
+2026-03-29T18:23:05.014758Z [INFO] macbook (http://localhost:1234) -> [medgemma-4b-it-mlx, zai-org/glm-4.6v-flash, text-embedding-nomic-embed-text-v1.5]
+2026-03-29T18:23:05.068712Z [INFO] mac-studio-1 (http://100.101.92.127:1234) -> [kimi-dev-72b-mlx, qwen/qwen3-vl-30b, qwen/qwen3-coder-next, openai/gpt-oss-20b, minimax/minimax-m2.5, mistralai_devstral-2-123b-instruct-2512, medgemma-4b-it-mlx, medgemma-27b-it, nvidia/nemotron-3-nano, qwen/qwen3-coder-480b, mistralai/devstral-small-2-2512, qwen/qwen3-coder-30b, ministral-3-14b-reasoning-2512, codestral-22b-v0.1, qwen/qwen3-next-80b, aya-23-35b, mistralai/magistral-small-2509, text-embedding-nomic-embed-text-v1.5, llama-3.3-70b-instruct, google/gemma-3-27b, qwen/qwen3-235b-a22b-2507, qwen/qwen3-32b, google/gemma-3-12b, google/gemma-3n-e4b, mistralai/mistral-small-3.2, deepseek/deepseek-r1-0528-qwen3-8b, mistralai/mistral-7b-instruct-v0.3, openai/gpt-oss-120b]
+2026-03-29T18:23:21.915616Z [WARN] [router] No instance has model Some("medgemma-4b-it-MLX-4bit"), falling back to all instances
+2026-03-29T18:23:21.916305Z [INFO] [dynamo] request classified as short
+2026-03-29T18:23:21.916796Z [INFO] [router] POST /v1/responses → mac-studio-1 (active: 0)
+2026-03-29T18:23:45.072897Z [INFO] [dynamo] request classified as short
+2026-03-29T18:23:45.073495Z [INFO] [router] POST /v1/responses → mac-studio-1 (active: 0)
+2026-03-29T18:23:58.541481Z [INFO] [dynamo] request classified as short
+2026-03-29T18:23:58.541726Z [INFO] [router] POST /v1/responses → macbook (active: 0)
+2026-03-29T18:24:00.980127Z [INFO] [dynamo] request classified as short
+2026-03-29T18:24:00.980462Z [INFO] [router] POST /v1/responses → mac-studio-1 (active: 1)
+2026-03-29T18:24:05.630893Z [INFO] [dynamo] request classified as short
+2026-03-29T18:24:05.631462Z [INFO] [router] POST /v1/responses → mac-studio-1 (active: 1)
+2026-03-29T18:29:18.259587Z [INFO] Discovering models from 2 instance(s)...
+2026-03-29T18:29:18.266825Z [INFO] macbook (http://localhost:1234) -> [medgemma-4b-it-mlx, zai-org/glm-4.6v-flash, text-embedding-nomic-embed-text-v1.5]
+2026-03-29T18:29:18.389626Z [INFO] mac-studio-1 (http://100.101.92.127:1234) -> [kimi-dev-72b-mlx, qwen/qwen3-vl-30b, qwen/qwen3-coder-next, minimax/minimax-m2.5, medgemma-4b-it-mlx, mistralai_devstral-2-123b-instruct-2512, medgemma-27b-it, nvidia/nemotron-3-nano, qwen/qwen3-coder-480b, mistralai/devstral-small-2-2512, qwen/qwen3-coder-30b, ministral-3-14b-reasoning-2512, codestral-22b-v0.1, qwen/qwen3-next-80b, aya-23-35b, mistralai/magistral-small-2509, text-embedding-nomic-embed-text-v1.5, llama-3.3-70b-instruct, google/gemma-3-27b, qwen/qwen3-235b-a22b-2507, qwen/qwen3-32b, google/gemma-3-12b, google/gemma-3n-e4b, mistralai/mistral-small-3.2, deepseek/deepseek-r1-0528-qwen3-8b, mistralai/mistral-7b-instruct-v0.3, openai/gpt-oss-120b, openai/gpt-oss-20b]

@@ -22,10 +22,24 @@ agent_port = 9100
 poll_interval_secs = 10   # how often to poll each instance's agent
 
 # ─── Routing ──────────────────────────────────────────────────────────────────
-[routing]
-default_strategy = "dynamo_llm"
+# Available strategies:
+#   "least_conn"     - Route to instance with fewest active requests (default)
+#   "round_robin"    - Rotate through instances in sequence
+#   "dynamo_llm"     - Classify requests by size, score instances by metrics
+#   "load_balanced"  - Route to instance with lowest system load average
 
+[routing]
+default_strategy = "load_balanced"
+
+# DynamoLLM strategy configuration (used when default_strategy = "dynamo_llm")
 [routing.dynamo]
 short_threshold = 500    # < 500 combined tokens → Short
 long_threshold = 4000    # > 4000 combined tokens → Long
 use_ram = true           # factor RAM capacity into routing (set false to use only load + CPU)
+
+# LoadBalanced strategy configuration (used when default_strategy = "load_balanced")
+[routing.load_balanced]
+load_window = "1m"       # Which load average to use: "1m", "5m", or "15m"
+                         # "1m"  = most responsive to recent changes (default)
+                         # "5m"  = balanced between responsiveness and stability
+                         # "15m" = most stable, shows long-term trends

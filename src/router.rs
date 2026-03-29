@@ -1,5 +1,5 @@
 use crate::{
-    config::{DynamoConfig, RoutingStrategy},
+    config::{DynamoConfig, LoadBalancedConfig, LoadWindow, RoutingStrategy},
     state::{AppState, Instance},
 };
 use log::{info, warn};
@@ -55,6 +55,11 @@ pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance
             dynamo_pick(&effective_candidates, request_class, dynamo_cfg)
                 .or_else(|| least_conn(&effective_candidates))
         }
+        RoutingStrategy::LoadBalanced => {
+            let load_cfg = &state.routing.load_balanced;
+            load_balanced_pick(&effective_candidates, load_cfg)
+                .or_else(|| least_conn(&effective_candidates))
+        }
         _ => apply_strategy(&effective_candidates, &strategy, &state.rr_counter),
     }
 }
@@ -92,6 +97,7 @@ fn apply_strategy(
         RoutingStrategy::LeastConn => least_conn(candidates),
         RoutingStrategy::RoundRobin => round_robin(candidates, rr_counter),
         RoutingStrategy::DynamoLlm => least_conn(candidates), // handled in pick_instance; fallback here
+        RoutingStrategy::LoadBalanced => least_conn(candidates), // handled in pick_instance; fallback here
     }
 }
 
@@ -248,6 +254,63 @@ fn dynamo_pick(candidates: &[Arc<Instance>], class: RequestClass, config: &Dynam
             best_idx = i;
         }
     }
+
+    Some(Arc::clone(&candidates[best_idx]))
+}
+
+// ── LoadBalanced helpers ────────────────────────────────────────────────────
+
+/// Pick the instance with the lowest system load average.
+///
+/// This strategy aims to keep the load balanced across all instances by always
+/// routing to the least-loaded system. The load average window (1m, 5m, or 15m)
+/// can be configured to balance between responsiveness and stability.
+///
+/// If metrics are unavailable for any instance, those instances receive a penalty
+/// (treated as having maximum load) to prefer instances with working metrics.
+fn load_balanced_pick(candidates: &[Arc<Instance>], config: &LoadBalancedConfig) -> Option<Arc<Instance>> {
+    if candidates.is_empty() {
+        return None;
+    }
+
+    let mut best_idx = 0;
+    let mut best_load = f32::MAX;
+    let mut has_any_metrics = false;
+
+    for (i, inst) in candidates.iter().enumerate() {
+        let m = inst.metrics.lock().unwrap();
+        
+        let load = if let Some(ref metrics) = *m {
+            has_any_metrics = true;
+            match config.load_window {
+                LoadWindow::OneMinute => metrics.load_average_1m,
+                LoadWindow::FiveMinutes => metrics.load_average_5m,
+                LoadWindow::FifteenMinutes => metrics.load_average_15m,
+            }
+        } else {
+            // No metrics available for this instance - assign a penalty load
+            // This ensures instances with metrics are preferred
+            f32::MAX
+        };
+
+        if load < best_load {
+            best_load = load;
+            best_idx = i;
+        }
+    }
+
+    // If no instance has metrics, fall back to least_conn strategy
+    if !has_any_metrics {
+        info!("[load_balanced] No metrics available, falling back to least_conn");
+        return least_conn(candidates);
+    }
+
+    info!(
+        "[load_balanced] Selected {} with load={:.2} (window={:?})",
+        candidates[best_idx].name,
+        best_load,
+        config.load_window
+    );
 
     Some(Arc::clone(&candidates[best_idx]))
 }

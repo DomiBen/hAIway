@@ -1,4 +1,7 @@
-use crate::{config::{InstanceConfig, RoutingConfig}, types::ModelObject};
+use crate::{
+    config::{InstanceConfig, RoutingConfig},
+    types::ModelObject,
+};
 use reqwest::Client;
 use serde::Deserialize;
 use std::sync::{atomic::AtomicUsize, Arc, Mutex};
@@ -10,6 +13,11 @@ pub struct InstanceMetrics {
     pub cpu_pct: f32,
     pub ram_free_mb: u64,
     pub ram_total_mb: u64,
+    pub gpu_utilization_pct: f32,
+    pub gpu_model_name: String,
+    pub load_average_1m: f32,
+    pub load_average_5m: f32,
+    pub load_average_15m: f32,
 }
 
 /// Runtime representation of a single LLM backend instance.

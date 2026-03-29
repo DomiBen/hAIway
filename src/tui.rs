@@ -23,11 +23,18 @@ use std::{
 
 #[derive(Clone, Copy)]
 enum View {
-    Overview { show_models: bool },
+    Overview {
+        show_models: bool,
+    },
     /// All unique models across every instance, with which instances carry them.
-    AllModels { scroll: usize },
+    AllModels {
+        scroll: usize,
+    },
     /// Detailed view of one instance (index into state.instances).
-    InstanceModels { index: usize, scroll: usize },
+    InstanceModels {
+        index: usize,
+        scroll: usize,
+    },
 }
 
 // ─── Entry point ─────────────────────────────────────────────────────────────
@@ -67,18 +74,27 @@ fn event_loop<B: ratatui::backend::Backend>(
         if !event::poll(Duration::from_millis(250))? {
             continue;
         }
-        let Event::Key(key) = event::read()? else { continue };
-        if key.kind != KeyEventKind::Press { continue }
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
 
         view = match view {
             View::Overview { show_models } => match key.code {
                 KeyCode::Char('q') => return Ok(()),
-                KeyCode::Char('m') => View::Overview { show_models: !show_models },
+                KeyCode::Char('m') => View::Overview {
+                    show_models: !show_models,
+                },
                 KeyCode::Char('a') => View::AllModels { scroll: 0 },
                 KeyCode::Char(c @ '1'..='9') => {
                     let i = (c as usize) - ('1' as usize);
                     if i < state.instances.len() {
-                        View::InstanceModels { index: i, scroll: 0 }
+                        View::InstanceModels {
+                            index: i,
+                            scroll: 0,
+                        }
                     } else {
                         view
                     }
@@ -88,15 +104,23 @@ fn event_loop<B: ratatui::backend::Backend>(
             View::AllModels { scroll } => match key.code {
                 KeyCode::Char('q') => return Ok(()),
                 KeyCode::Esc | KeyCode::Char('a') => View::Overview { show_models: true },
-                KeyCode::Up | KeyCode::Char('k') => View::AllModels { scroll: scroll.saturating_sub(1) },
+                KeyCode::Up | KeyCode::Char('k') => View::AllModels {
+                    scroll: scroll.saturating_sub(1),
+                },
                 KeyCode::Down | KeyCode::Char('j') => View::AllModels { scroll: scroll + 1 },
                 _ => view,
             },
             View::InstanceModels { index, scroll } => match key.code {
                 KeyCode::Char('q') => return Ok(()),
                 KeyCode::Esc => View::Overview { show_models: true },
-                KeyCode::Up | KeyCode::Char('k') => View::InstanceModels { index, scroll: scroll.saturating_sub(1) },
-                KeyCode::Down | KeyCode::Char('j') => View::InstanceModels { index, scroll: scroll + 1 },
+                KeyCode::Up | KeyCode::Char('k') => View::InstanceModels {
+                    index,
+                    scroll: scroll.saturating_sub(1),
+                },
+                KeyCode::Down | KeyCode::Char('j') => View::InstanceModels {
+                    index,
+                    scroll: scroll + 1,
+                },
                 _ => view,
             },
         };
@@ -130,7 +154,8 @@ fn draw(f: &mut Frame, state: &AppState, view: View) {
 
 fn draw_overview(f: &mut Frame, state: &AppState, show_models: bool, max_active: usize) {
     let n = state.instances.len();
-    let inst_height = if show_models { 5u16 } else { 4u16 };
+    // Increased height to accommodate GPU/load average line (was 5/4, now 6/5)
+    let inst_height = if show_models { 6u16 } else { 5u16 };
 
     let mut constraints = vec![Constraint::Length(1)]; // header
     constraints.extend(vec![Constraint::Length(inst_height); n]);
@@ -150,7 +175,11 @@ fn draw_overview(f: &mut Frame, state: &AppState, show_models: bool, max_active:
             " AI Tobahn  │  {} instance(s)  │  {} active",
             n, total_active
         ))
-        .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+        .style(
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        ),
         chunks[0],
     );
 
@@ -160,7 +189,11 @@ fn draw_overview(f: &mut Frame, state: &AppState, show_models: bool, max_active:
     }
 
     // Footer
-    let model_hint = if show_models { "[m] hide models" } else { "[m] show models" };
+    let model_hint = if show_models {
+        "[m] hide models"
+    } else {
+        "[m] show models"
+    };
     let inst_hints: String = state
         .instances
         .iter()
@@ -176,32 +209,62 @@ fn draw_overview(f: &mut Frame, state: &AppState, show_models: bool, max_active:
     );
 }
 
-fn render_instance_block(f: &mut Frame, inst: &Instance, show_models: bool, area: ratatui::layout::Rect, max_active: usize) {
+fn render_instance_block(
+    f: &mut Frame,
+    inst: &Instance,
+    show_models: bool,
+    area: ratatui::layout::Rect,
+    max_active: usize,
+) {
     let active = inst.active_requests.load(Ordering::Relaxed);
     let metrics = inst.metrics.lock().unwrap().clone();
 
     let mut lines = vec![
-        Line::from(Span::styled(format!("  {}", inst.url), Style::default().fg(Color::DarkGray))),
+        Line::from(Span::styled(
+            format!("  {}", inst.url),
+            Style::default().fg(Color::DarkGray),
+        )),
         Line::from(status_spans(active, metrics.as_ref(), max_active)),
     ];
+
+    // Add GPU and load average line if metrics are available
+    if let Some(ref m) = metrics {
+        lines.push(Line::from(gpu_load_spans(m)));
+    }
 
     if show_models {
         let models = inst.models.blocking_read();
         let text = if models.is_empty() {
             "  (no models loaded)".to_string()
         } else {
-            format!("  {}", models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>().join("  ·  "))
+            format!(
+                "  {}",
+                models
+                    .iter()
+                    .map(|m| m.id.as_str())
+                    .collect::<Vec<_>>()
+                    .join("  ·  ")
+            )
         };
-        lines.push(Line::from(Span::styled(text, Style::default().fg(Color::White))));
+        lines.push(Line::from(Span::styled(
+            text,
+            Style::default().fg(Color::White),
+        )));
     }
 
     let block = Block::default()
         .title(Span::styled(
             format!(" {} ", inst.name),
-            Style::default().fg(Color::White).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::White)
+                .add_modifier(Modifier::BOLD),
         ))
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(if active > 0 { Color::Yellow } else { Color::DarkGray }));
+        .border_style(Style::default().fg(if active > 0 {
+            Color::Yellow
+        } else {
+            Color::DarkGray
+        }));
 
     f.render_widget(Paragraph::new(lines).block(block), area);
 }
@@ -220,7 +283,9 @@ fn draw_all_models(f: &mut Frame, state: &AppState, scroll: usize) {
     let mut map: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for inst in &state.instances {
         for model in inst.models.blocking_read().iter() {
-            map.entry(model.id.clone()).or_default().push(inst.name.clone());
+            map.entry(model.id.clone())
+                .or_default()
+                .push(inst.name.clone());
         }
     }
     let models: Vec<(String, Vec<String>)> = map.into_iter().collect();
@@ -232,7 +297,11 @@ fn draw_all_models(f: &mut Frame, state: &AppState, scroll: usize) {
             models.len(),
             state.instances.len()
         ))
-        .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+        .style(
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        ),
         chunks[0],
     );
 
@@ -242,9 +311,16 @@ fn draw_all_models(f: &mut Frame, state: &AppState, scroll: usize) {
         Line::from(vec![
             Span::styled(
                 format!("  {:<width$}", "Model", width = col_width),
-                Style::default().fg(Color::DarkGray).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(Color::DarkGray)
+                    .add_modifier(Modifier::BOLD),
             ),
-            Span::styled("Instances", Style::default().fg(Color::DarkGray).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "Instances",
+                Style::default()
+                    .fg(Color::DarkGray)
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(Span::styled(
             "  ".to_string() + &"─".repeat(chunks[1].width.saturating_sub(4) as usize),
@@ -258,14 +334,14 @@ fn draw_all_models(f: &mut Frame, state: &AppState, scroll: usize) {
                 format!("  {:<width$}", model_id, width = col_width),
                 Style::default().fg(Color::White),
             ),
-            Span::styled(inst_names.join("  ·  "), Style::default().fg(Color::DarkGray)),
+            Span::styled(
+                inst_names.join("  ·  "),
+                Style::default().fg(Color::DarkGray),
+            ),
         ]));
     }
 
-    f.render_widget(
-        Paragraph::new(lines).scroll((scroll as u16, 0)),
-        chunks[1],
-    );
+    f.render_widget(Paragraph::new(lines).scroll((scroll as u16, 0)), chunks[1]);
 
     // Footer
     f.render_widget(
@@ -280,7 +356,7 @@ fn draw_all_models(f: &mut Frame, state: &AppState, scroll: usize) {
 fn draw_instance_detail(f: &mut Frame, inst: &Instance, scroll: usize, max_active: usize) {
     let chunks = ratatui::layout::Layout::vertical([
         Constraint::Length(1), // header
-        Constraint::Length(3), // status block
+        Constraint::Length(5), // status block (increased from 3 to 5)
         Constraint::Min(0),    // models list
         Constraint::Length(1), // footer
     ])
@@ -291,26 +367,41 @@ fn draw_instance_detail(f: &mut Frame, inst: &Instance, scroll: usize, max_activ
 
     // Header
     f.render_widget(
-        Paragraph::new(format!(" {}  │  {}", inst.name, inst.url))
-            .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+        Paragraph::new(format!(" {}  │  {}", inst.name, inst.url)).style(
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        ),
         chunks[0],
     );
 
-    // Status block
+    // Status block - now with two lines for metrics
+    let mut status_lines = vec![Line::from(status_spans(
+        active,
+        metrics.as_ref(),
+        max_active,
+    ))];
+    if let Some(ref m) = metrics {
+        status_lines.push(Line::from(gpu_load_spans(m)));
+    }
+
     let status_block = Block::default()
         .borders(Borders::ALL)
-        .border_style(Style::default().fg(if active > 0 { Color::Yellow } else { Color::DarkGray }));
-    f.render_widget(
-        Paragraph::new(Line::from(status_spans(active, metrics.as_ref(), max_active))).block(status_block),
-        chunks[1],
-    );
+        .border_style(Style::default().fg(if active > 0 {
+            Color::Yellow
+        } else {
+            Color::DarkGray
+        }));
+    f.render_widget(Paragraph::new(status_lines).block(status_block), chunks[1]);
 
     // Models list
     let models = inst.models.blocking_read();
     let mut lines: Vec<Line> = vec![
         Line::from(Span::styled(
             format!(" Models ({})", models.len()),
-            Style::default().fg(Color::DarkGray).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
         )),
         Line::from(Span::styled(
             " ".to_string() + &"─".repeat(chunks[2].width.saturating_sub(2) as usize),
@@ -345,7 +436,11 @@ fn draw_instance_detail(f: &mut Frame, inst: &Instance, scroll: usize, max_activ
 
 fn active_bar(active: usize, max: usize) -> (String, Color) {
     const WIDTH: usize = 8;
-    let filled = if max == 0 { 0 } else { (active * WIDTH / max).min(WIDTH) };
+    let filled = if max == 0 {
+        0
+    } else {
+        (active * WIDTH / max).min(WIDTH)
+    };
     let bar = "█".repeat(filled) + &"░".repeat(WIDTH - filled);
     let color = match active {
         0 => Color::Green,
@@ -355,7 +450,11 @@ fn active_bar(active: usize, max: usize) -> (String, Color) {
     (bar, color)
 }
 
-fn status_spans(active: usize, metrics: Option<&crate::state::InstanceMetrics>, max_active: usize) -> Vec<Span<'static>> {
+fn status_spans(
+    active: usize,
+    metrics: Option<&crate::state::InstanceMetrics>,
+    max_active: usize,
+) -> Vec<Span<'static>> {
     let (bar, bar_color) = active_bar(active, max_active);
     let mut spans = vec![
         Span::raw("  Active: "),
@@ -369,7 +468,10 @@ fn status_spans(active: usize, metrics: Option<&crate::state::InstanceMetrics>, 
             let ram_pct = (m.ram_total_mb - m.ram_free_mb) as f32 / m.ram_total_mb as f32 * 100.0;
             spans.extend([
                 Span::raw("   CPU: "),
-                Span::styled(format!("{:.0}%", m.cpu_pct), Style::default().fg(pct_color(m.cpu_pct))),
+                Span::styled(
+                    format!("{:.0}%", m.cpu_pct),
+                    Style::default().fg(pct_color(m.cpu_pct)),
+                ),
                 Span::raw("   RAM: "),
                 Span::styled(
                     format!("{:.1} / {:.1} GB", ram_used_gb, ram_total_gb),
@@ -386,6 +488,46 @@ fn status_spans(active: usize, metrics: Option<&crate::state::InstanceMetrics>, 
     spans
 }
 
+fn gpu_load_spans(metrics: &crate::state::InstanceMetrics) -> Vec<Span<'static>> {
+    vec![
+        Span::raw("  GPU: "),
+        Span::styled(
+            format!("{:.0}%", metrics.gpu_utilization_pct),
+            Style::default().fg(pct_color(metrics.gpu_utilization_pct)),
+        ),
+        Span::styled(
+            format!(" ({})", metrics.gpu_model_name),
+            Style::default().fg(Color::DarkGray),
+        ),
+        Span::raw("   Load Avg: "),
+        Span::styled(
+            format!(
+                "{:.2}, {:.2}, {:.2}",
+                metrics.load_average_1m, metrics.load_average_5m, metrics.load_average_15m
+            ),
+            Style::default().fg(load_avg_color(metrics.load_average_1m)),
+        ),
+    ]
+}
+
 fn pct_color(pct: f32) -> Color {
-    if pct >= 80.0 { Color::Red } else if pct >= 50.0 { Color::Yellow } else { Color::Green }
+    if pct >= 80.0 {
+        Color::Red
+    } else if pct >= 50.0 {
+        Color::Yellow
+    } else {
+        Color::Green
+    }
+}
+
+fn load_avg_color(load_1m: f32) -> Color {
+    // Color based on 1-minute load average
+    // For a typical system, consider load > 4 as high
+    if load_1m >= 8.0 {
+        Color::Red
+    } else if load_1m >= 4.0 {
+        Color::Yellow
+    } else {
+        Color::Green
+    }
 }
