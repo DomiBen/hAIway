@@ -7,6 +7,7 @@ use axum::{
 };
 use log::info;
 use std::sync::{atomic::Ordering, Arc};
+use uuid::Uuid;
 
 /// Catch-all handler: routes to the best instance via the configured strategy,
 /// then streams the response back to the client.
@@ -23,21 +24,41 @@ pub async fn proxy_handler(
         Err(_) => return error_response(StatusCode::BAD_REQUEST, "Failed to read request body"),
     };
 
-    let instance = match router::pick_instance(&state, &body_bytes).await {
+    let (instance, routing_info) = match router::pick_instance_with_info(&state, &body_bytes).await {
         Some(i) => i,
         None => return error_response(StatusCode::SERVICE_UNAVAILABLE, "No suitable instance found"),
     };
 
     let target_url = format!("{}{}", instance.url, path);
+    
+    // Generate request ID for logging
+    let request_id = Uuid::new_v4();
+    
     info!(
-        "[router] {} {} → {} (active: {})",
+        "[router] {} {} → {} (active: {}, request_id: {})",
         method,
         path,
         instance.name,
-        instance.active_requests.load(Ordering::Relaxed)
+        instance.active_requests.load(Ordering::Relaxed),
+        request_id
     );
 
     instance.active_requests.fetch_add(1, Ordering::Relaxed);
+    instance.total_requests.fetch_add(1, Ordering::Relaxed);
+
+    // Log request start if usage logging is enabled and log_on_request is true
+    if state.log_on_request {
+        if let Some(logger) = &state.usage_logger {
+            logger.log_request_start(
+                request_id,
+                path.clone(),
+                method.to_string(),
+                &instance,
+                routing_info.strategy,
+                routing_info.classification,
+            );
+        }
+    }
 
     let mut builder = state.client.request(method, &target_url).body(body_bytes);
     for (key, value) in &headers {
@@ -66,6 +87,13 @@ pub async fn proxy_handler(
     };
 
     instance.active_requests.fetch_sub(1, Ordering::Relaxed);
+
+    // Log request complete if usage logging is enabled and log_on_request is true
+    if state.log_on_request {
+        if let Some(logger) = &state.usage_logger {
+            logger.log_request_complete(request_id, &instance);
+        }
+    }
 
     result
 }

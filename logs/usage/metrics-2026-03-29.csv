@@ -1,0 +1,19 @@
+timestamp,event_type,instance_name,request_id,path,method,routing_strategy,routing_classification,active_requests,total_requests,cpu_pct,ram_free_mb,ram_total_mb,gpu_utilization_pct,gpu_model_name,load_avg_1m,load_avg_5m,load_avg_15m
+2026-03-29T20:46:49.232333+02:00,periodic_snapshot,macbook,,,,,,0,0,,,,,,,,
+2026-03-29T20:46:49.232637+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:47:11.151172+02:00,periodic_snapshot,macbook,,,,,,0,0,,,,,,,,
+2026-03-29T20:47:11.151548+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:47:41.154250+02:00,periodic_snapshot,macbook,,,,,,0,0,25.68,3643,16384,3.00,Apple M1 Pro,3.69,3.93,4.12
+2026-03-29T20:47:41.155483+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:48:11.151892+02:00,periodic_snapshot,macbook,,,,,,0,0,24.30,3648,16384,1.00,Apple M1 Pro,3.23,3.79,4.06
+2026-03-29T20:48:11.152237+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:48:41.152670+02:00,periodic_snapshot,macbook,,,,,,0,0,25.44,3571,16384,1.00,Apple M1 Pro,4.28,3.97,4.12
+2026-03-29T20:48:41.153467+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:49:11.152581+02:00,periodic_snapshot,macbook,,,,,,0,0,25.60,3614,16384,1.00,Apple M1 Pro,3.37,3.78,4.04
+2026-03-29T20:49:11.153394+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:49:41.150699+02:00,periodic_snapshot,macbook,,,,,,0,0,23.03,3613,16384,1.00,Apple M1 Pro,3.35,3.75,4.02
+2026-03-29T20:49:41.151147+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:50:11.151503+02:00,periodic_snapshot,macbook,,,,,,0,0,25.96,3639,16384,2.00,Apple M1 Pro,3.01,3.63,3.97
+2026-03-29T20:50:11.151955+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,
+2026-03-29T20:50:41.152937+02:00,periodic_snapshot,macbook,,,,,,0,0,27.03,3585,16384,2.00,Apple M1 Pro,2.80,3.52,3.91
+2026-03-29T20:50:41.153783+02:00,periodic_snapshot,mac-studio-1,,,,,,0,0,,,,,,,,

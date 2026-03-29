@@ -8,6 +8,8 @@ pub struct Config {
     pub routing: RoutingConfig,
     #[serde(default)]
     pub monitoring: MonitoringConfig,
+    #[serde(default)]
+    pub usage_logging: UsageLoggingConfig,
 }
 
 #[derive(Deserialize)]
@@ -136,6 +138,45 @@ impl Default for MonitoringConfig {
     fn default() -> Self {
         Self {
             poll_interval_secs: default_poll_interval(),
+        }
+    }
+}
+
+#[derive(Deserialize, Clone)]
+pub struct UsageLoggingConfig {
+    /// Whether usage logging is enabled.
+    #[serde(default)]
+    pub enabled: bool,
+    /// Directory where usage log CSV files will be written.
+    #[serde(default = "default_log_dir")]
+    pub log_dir: String,
+    /// Interval (in seconds) for periodic metric snapshots.
+    #[serde(default = "default_snapshot_interval")]
+    pub snapshot_interval_secs: u64,
+    /// Whether to log on each request (start and complete events).
+    #[serde(default = "default_log_on_request")]
+    pub log_on_request: bool,
+}
+
+fn default_log_dir() -> String {
+    "logs/usage".to_string()
+}
+
+fn default_snapshot_interval() -> u64 {
+    30
+}
+
+fn default_log_on_request() -> bool {
+    true
+}
+
+impl Default for UsageLoggingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            log_dir: default_log_dir(),
+            snapshot_interval_secs: default_snapshot_interval(),
+            log_on_request: default_log_on_request(),
         }
     }
 }

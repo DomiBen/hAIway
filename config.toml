@@ -43,3 +43,22 @@ load_window = "1m"       # Which load average to use: "1m", "5m", or "15m"
                          # "1m"  = most responsive to recent changes (default)
                          # "5m"  = balanced between responsiveness and stability
                          # "15m" = most stable, shows long-term trends
+
+# ─── Usage Logging ────────────────────────────────────────────────────────────
+# CSV-based metrics logging for request tracking and analysis
+# Log files are automatically rotated daily (metrics-YYYY-MM-DD.csv)
+
+[usage_logging]
+enabled = true                  # Enable usage logging (default: false)
+log_dir = "logs/usage"          # Directory for CSV log files (default: "logs/usage")
+snapshot_interval_secs = 30     # How often to log periodic snapshots (default: 30)
+log_on_request = true           # Log request start/complete events (default: true)
+
+# CSV columns include:
+#   - timestamp, event_type (request_start/request_complete/periodic_snapshot)
+#   - instance_name, request_id, path, method
+#   - routing_strategy, routing_classification (for DynamoLLM)
+#   - active_requests, total_requests
+#   - cpu_pct, ram_free_mb, ram_total_mb
+#   - gpu_utilization_pct, gpu_model_name
+#   - load_avg_1m, load_avg_5m, load_avg_15m

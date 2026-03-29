@@ -7,12 +7,14 @@ mod router;
 mod state;
 mod tui;
 mod types;
+mod usage_logger;
 
 use axum::{routing::{any, get}, Router};
 use log::{info, warn};
 use reqwest::Client;
 use state::{AppState, Instance};
-use std::{fs, sync::{atomic::AtomicUsize, Arc}};
+use std::{fs, sync::{atomic::AtomicUsize, Arc}, time::Duration};
+use usage_logger::UsageLogger;
 
 #[tokio::main]
 async fn main() {
@@ -59,14 +61,53 @@ async fn main() {
         let _ = task.await;
     }
 
+    // Initialize usage logger if enabled
+    let usage_logger = if config.usage_logging.enabled {
+        match UsageLogger::new(&config.usage_logging.log_dir) {
+            Ok(logger) => {
+                info!(
+                    "Usage logging enabled: {} (snapshots every {}s)",
+                    config.usage_logging.log_dir,
+                    config.usage_logging.snapshot_interval_secs
+                );
+                Some(logger)
+            }
+            Err(e) => {
+                warn!("Failed to initialize usage logger: {}. Usage logging disabled.", e);
+                None
+            }
+        }
+    } else {
+        info!("Usage logging disabled");
+        None
+    };
+
+    let log_on_request = config.usage_logging.log_on_request;
+    
     let state = Arc::new(AppState {
-        instances,
+        instances: instances.clone(),
         client,
         routing: config.routing,
         rr_counter: AtomicUsize::new(0),
+        usage_logger: usage_logger.clone(),
+        log_on_request,
     });
 
     monitor::spawn(Arc::clone(&state), config.monitoring.poll_interval_secs);
+
+    // Spawn periodic snapshot task if usage logging is enabled
+    if let Some(logger) = usage_logger {
+        if config.usage_logging.snapshot_interval_secs > 0 {
+            let snapshot_interval = config.usage_logging.snapshot_interval_secs;
+            tokio::spawn(async move {
+                let mut interval = tokio::time::interval(Duration::from_secs(snapshot_interval));
+                loop {
+                    interval.tick().await;
+                    logger.log_periodic_snapshot(&instances);
+                }
+            });
+        }
+    }
 
     let app = Router::new()
         .route("/v1/models", get(models::models_handler))

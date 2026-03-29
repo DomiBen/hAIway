@@ -1,6 +1,7 @@
 use crate::{
     config::{InstanceConfig, RoutingConfig},
     types::ModelObject,
+    usage_logger::UsageLogger,
 };
 use reqwest::Client;
 use serde::Deserialize;
@@ -31,6 +32,8 @@ pub struct Instance {
     pub models: RwLock<Vec<ModelObject>>,
     /// Number of requests currently in-flight to this instance.
     pub active_requests: AtomicUsize,
+    /// Total number of requests routed to this instance since startup.
+    pub total_requests: AtomicUsize,
     /// Latest resource snapshot from the agent; None if agent is unreachable or not configured.
     pub metrics: Mutex<Option<InstanceMetrics>>,
 }
@@ -51,6 +54,7 @@ impl Instance {
             agent_url,
             models: RwLock::new(vec![]),
             active_requests: AtomicUsize::new(0),
+            total_requests: AtomicUsize::new(0),
             metrics: Mutex::new(None),
         }
     }
@@ -63,4 +67,8 @@ pub struct AppState {
     pub routing: RoutingConfig,
     /// Shared counter for round-robin strategy.
     pub rr_counter: AtomicUsize,
+    /// Optional usage logger for CSV-based metrics logging.
+    pub usage_logger: Option<Arc<UsageLogger>>,
+    /// Whether to log on each request (start/complete events).
+    pub log_on_request: bool,
 }

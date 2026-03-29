@@ -23,18 +23,21 @@ impl std::fmt::Display for RequestClass {
     }
 }
 
-/// Select the best instance for a given request body.
+/// Routing metadata returned alongside the selected instance.
+pub struct RoutingInfo {
+    pub strategy: String,
+    pub classification: Option<String>,
+}
+
+/// Select the best instance for a given request body, returning both instance and routing info.
 ///
-/// Resolution order:
-/// 1. Parse `model` from the JSON body.
-/// 2. Filter instances by model availability.
-/// 3. Apply the configured global strategy.
-/// 4. If no candidates survive, fall back to all instances with the same global strategy.
-pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance>> {
+/// This is the main entry point for the proxy handler that needs routing metadata for logging.
+pub async fn pick_instance_with_info(
+    state: &AppState,
+    body: &[u8],
+) -> Option<(Arc<Instance>, RoutingInfo)> {
     let requested_model = extract_model(body);
-
     let strategy = resolve_strategy(state);
-
     let candidates = get_candidates(state, &requested_model).await;
 
     let effective_candidates = if candidates.is_empty() {
@@ -47,21 +50,56 @@ pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance
         candidates
     };
 
-    match strategy {
+    let (instance, classification) = match &strategy {
         RoutingStrategy::DynamoLlm => {
             let dynamo_cfg = &state.routing.dynamo;
             let request_class = classify_request(body, dynamo_cfg);
             info!("[dynamo] request classified as {request_class}");
-            dynamo_pick(&effective_candidates, request_class, dynamo_cfg)
-                .or_else(|| least_conn(&effective_candidates))
+            let inst = dynamo_pick(&effective_candidates, request_class, dynamo_cfg)
+                .or_else(|| least_conn(&effective_candidates))?;
+            (inst, Some(request_class.to_string()))
         }
         RoutingStrategy::LoadBalanced => {
             let load_cfg = &state.routing.load_balanced;
-            load_balanced_pick(&effective_candidates, load_cfg)
-                .or_else(|| least_conn(&effective_candidates))
+            let inst = load_balanced_pick(&effective_candidates, load_cfg)
+                .or_else(|| least_conn(&effective_candidates))?;
+            (inst, None)
         }
-        _ => apply_strategy(&effective_candidates, &strategy, &state.rr_counter),
+        _ => {
+            let inst = apply_strategy(&effective_candidates, &strategy, &state.rr_counter)?;
+            (inst, None)
+        }
+    };
+
+    let strategy_str = match strategy {
+        RoutingStrategy::LeastConn => "least_conn",
+        RoutingStrategy::RoundRobin => "round_robin",
+        RoutingStrategy::DynamoLlm => "dynamo_llm",
+        RoutingStrategy::LoadBalanced => "load_balanced",
     }
+    .to_string();
+
+    Some((
+        instance,
+        RoutingInfo {
+            strategy: strategy_str,
+            classification,
+        },
+    ))
+}
+
+/// Select the best instance for a given request body.
+///
+/// Resolution order:
+/// 1. Parse `model` from the JSON body.
+/// 2. Filter instances by model availability.
+/// 3. Apply the configured global strategy.
+/// 4. If no candidates survive, fall back to all instances with the same global strategy.
+#[allow(dead_code)]
+pub async fn pick_instance(state: &AppState, body: &[u8]) -> Option<Arc<Instance>> {
+    pick_instance_with_info(state, body)
+        .await
+        .map(|(instance, _)| instance)
 }
 
 /// Return the global routing strategy from config.
