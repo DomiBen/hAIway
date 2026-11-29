@@ -56,13 +56,18 @@ Client ──► hAIway (gateway) ────────┼────► LM 
 
 ---
 
+### 6. Terminal UI Dashboard
+- Live overview of all instances: CPU, RAM, GPU, load averages, active requests
+- Loaded-model lists (all instances or per instance)
+- Keyboard navigation (`m`, `a`, `1`–`9`, `j`/`k`, `Esc`, `q`)
+
+---
+
 ## Planned Features
 
-### Terminal UI Dashboard
-- Display all available endpoints and their status
+### Dashboard Extensions
 - Show backlog of pending requests per instance
 - Visualize usage patterns over time
-- Real-time metrics display (CPU, RAM, GPU, load averages)
 
 ### Advanced Routing Enhancements
 - **Performance History:** Track response times and optimize based on historical data

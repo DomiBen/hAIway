@@ -10,6 +10,7 @@ A lightweight load balancing gateway for distributing OpenAI-compatible API requ
 - **Model-Aware Routing** – Automatically routes requests to instances that have the requested model loaded
 - **Resource Monitoring** – Collects CPU, RAM, GPU, and load averages via a lightweight sidecar agent
 - **Usage Logging** – CSV-based metrics logging with daily rotation for request tracking and analysis
+- **Terminal Dashboard** – Live TUI with per-instance CPU, RAM, GPU, load averages, active requests and loaded models
 
 ## Architecture
 
@@ -26,8 +27,8 @@ Client ──► hAIway (gateway) ────────┼────► LM 
 ```
 
 Two binaries:
-- **`haiway`** – The gateway/load balancer (proxies OpenAI-compatible requests)
-- **`haiway-agent`** – A tiny sidecar that exposes `/metrics` (CPU%, RAM, GPU, load averages)
+- **`haiway`** – The gateway/load balancer (proxies OpenAI-compatible requests) with a built-in terminal dashboard (`q` quit, `m` toggle models, `a` all models, `1`–`9` instance details, `Esc` back)
+- **`haiway-agent`** – A tiny sidecar that exposes `/metrics` (CPU%, RAM, GPU, load averages; GPU metrics require macOS)
 
 ## Quick Start
 
@@ -44,6 +45,8 @@ Start hAIway gateway:
 
 Start the metrics/usage agent:
 `cargo run --bin haiway-agent`
+
+Gateway logs go to `logs/haiway.log` (the terminal belongs to the dashboard).
 
 Optional agent args:
 
